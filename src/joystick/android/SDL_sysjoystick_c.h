@@ -28,10 +28,6 @@
 
 #include "../SDL_sysjoystick.h"
 
-extern bool Android_OnPadDown(int device_id, int keycode, int scancode);
-extern bool Android_OnPadUp(int device_id, int keycode, int scancode);
-extern bool Android_OnJoy(int device_id, int axisnum, float value);
-extern bool Android_OnHat(int device_id, int hat_id, int x, int y);
 typedef struct AndroidAddJoystickInfo {
    const char *name;
    const char *desc;
@@ -50,6 +46,9 @@ typedef struct AndroidAddJoystickInfo {
    bool is_usb;
 } AndroidAddJoystickInfo;
 
+extern bool Android_OnJoyButton(int device_id, int keycode, int scancode, bool down);
+extern bool Android_OnJoyAxis(int device_id, int axisnum, float value);
+extern bool Android_OnJoyHat(int device_id, int hat_id, int x, int y);
 extern void Android_OnJoySensor(int device_id, int sensor_type, Uint64 sensor_timestamp, float x, float y, float z);
 extern void Android_OnJoyPowerInfo(int device_id, int state, int percent);
 extern void Android_AddJoystick(int device_id, AndroidAddJoystickInfo *info);

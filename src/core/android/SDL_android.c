@@ -457,10 +457,7 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePowerInfo)(
 
 JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick)(
     JNIEnv *env, jclass jcls,
-    jint device_id, jstring device_name, jstring device_desc, jint vendor_id, jint product_id,
-    jint button_mask, jint naxes, jint axis_mask, jint nhats,
-    jboolean can_rumble, jboolean has_rgb_led, jboolean has_accelerometer, jboolean has_gyroscope,
-    jboolean is_usb);
+    jint device_id, jobject info);
 
 JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeRemoveJoystick)(
     JNIEnv *env, jclass jcls,
@@ -486,7 +483,7 @@ static JNINativeMethod SDLControllerManager_tab[] = {
     { "onNativeHat", "(IIII)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativeHat) },
     { "onNativeJoySensor", "(IIJFFF)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoySensor) },
     { "onNativePowerInfo", "(III)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativePowerInfo) },
-    { "nativeAddJoystick", "(ILjava/lang/String;Ljava/lang/String;IIIIIIZZZZZ)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick) },
+    { "nativeAddJoystick", "(ILorg/libsdl/app/SDLControllerManager$AndroidAddJoystickInfo;)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick) },
     { "nativeRemoveJoystick", "(I)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeRemoveJoystick) },
 #ifndef SDL_HAPTIC_DISABLED
     { "nativeAddHaptic", "(ILjava/lang/String;)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeAddHaptic) },
@@ -1116,20 +1113,43 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePowerInfo)(
 
 JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick)(
     JNIEnv *env, jclass jcls,
-    jint device_id, jstring device_name, jstring device_desc,
-    jint vendor_id, jint product_id,
-    jint button_mask, jint naxes, jint axis_mask, jint nhats, jboolean can_rumble, jboolean has_rgb_led,
-    jboolean has_accelerometer, jboolean has_gyroscope, jboolean is_usb)
+    jint device_id, jobject info)
 {
 #ifdef SDL_JOYSTICK_ANDROID
-    const char *name = (*env)->GetStringUTFChars(env, device_name, NULL);
-    const char *desc = (*env)->GetStringUTFChars(env, device_desc, NULL);
+    jclass jclass = (*env)->GetObjectClass(env, info);
+    
+#define INFO_GET_INT_FIELD(field)       (*env)->GetIntField(env, info, (*env)->GetFieldID(env, jclass, field, "I"))
+#define INFO_GET_BOOLEAN_FIELD(field)   (*env)->GetBooleanField(env, info, (*env)->GetFieldID(env, jclass, field, "Z"))
+#define INFO_GET_JSTRING(field)         (jstring)(*env)->GetObjectField(env, info, (*env)->GetFieldID(env, jclass, field, "Ljava/lang/String;"))
 
-    Android_AddJoystick(device_id, name, desc, vendor_id, product_id, button_mask, naxes, axis_mask, nhats,
-        can_rumble, has_rgb_led, has_accelerometer, has_gyroscope, is_usb);
+    const char *name = (*env)->GetStringUTFChars(env, INFO_GET_JSTRING("name"), NULL);
+    const char *desc = (*env)->GetStringUTFChars(env, INFO_GET_JSTRING("desc"), NULL);
 
-    (*env)->ReleaseStringUTFChars(env, device_name, name);
-    (*env)->ReleaseStringUTFChars(env, device_desc, desc);
+    AndroidAddJoystickInfo joystickInfo;
+    joystickInfo.name = name;
+    joystickInfo.desc = desc;
+
+    joystickInfo.vendor_id = INFO_GET_INT_FIELD("vendor_id");
+    joystickInfo.product_id = INFO_GET_INT_FIELD("product_id");
+    joystickInfo.button_mask = INFO_GET_INT_FIELD("button_mask");
+    joystickInfo.naxes = INFO_GET_INT_FIELD("naxes");
+    joystickInfo.axis_mask = INFO_GET_INT_FIELD("axis_mask");
+    joystickInfo.nhats = INFO_GET_INT_FIELD("nhats");
+
+    joystickInfo.can_rumble = INFO_GET_BOOLEAN_FIELD("can_rumble");
+    joystickInfo.has_rgb_led = INFO_GET_BOOLEAN_FIELD("has_rgb_led");
+    joystickInfo.has_accelerometer = INFO_GET_BOOLEAN_FIELD("has_accelerometer");
+    joystickInfo.has_gyroscope = INFO_GET_BOOLEAN_FIELD("has_gyroscope");
+    joystickInfo.is_usb = INFO_GET_BOOLEAN_FIELD("is_usb");
+
+    Android_AddJoystick(device_id, &joystickInfo);
+
+    (*env)->ReleaseStringUTFChars(env, INFO_GET_JSTRING("name"), name);
+    (*env)->ReleaseStringUTFChars(env, INFO_GET_JSTRING("desc"), desc);
+
+#undef INFO_GET_INT_FIELD
+#undef INFO_GET_BOOLEAN_FIELD
+#undef INFO_GET_JSTRING
 #endif // SDL_JOYSTICK_ANDROID
 }
 

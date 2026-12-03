@@ -44,14 +44,29 @@ public class SDLControllerManager
     static final int SDL_POWERSTATE_CHARGING = 3;
     static final int SDL_POWERSTATE_CHARGED = 4;
 
+    // This matches AndroidAddJoystickInfo in "src/joystick/android/SDL_sysjoystick_c.h"
+    public static class AndroidAddJoystickInfo
+    {
+        String name;
+        String desc;
+
+        int vendor_id;
+        int product_id;
+        int button_mask;
+        int naxes;
+        int axis_mask;
+        int nhats;
+        
+        boolean can_rumble;
+        boolean has_rgb_led;
+        boolean has_accelerometer;
+        boolean has_gyroscope;
+        boolean is_usb;
+    }
+
     static native void nativeSetupJNI();
 
-    static native void nativeAddJoystick(int device_id, String name, String desc,
-                                                int vendor_id, int product_id,
-                                                int button_mask,
-                                                int naxes, int axis_mask, int nhats, boolean can_rumble, boolean has_rgb_led,
-                                                boolean has_accelerometer, boolean has_gyroscope,
-                                                boolean is_usb);
+    static native void nativeAddJoystick(int device_id, AndroidAddJoystickInfo info);
     static native void nativeRemoveJoystick(int device_id);
     static native void nativeAddHaptic(int device_id, String name);
     static native void nativeRemoveHaptic(int device_id);
@@ -444,10 +459,24 @@ class SDLJoystickHandler {
             }
         }
 
-        SDLControllerManager.nativeAddJoystick(joystick.device_id, joystick.name, joystick.desc,
-                getVendorId(joystickDevice), getProductId(joystickDevice),
-                getButtonMask(joystickDevice), joystick.axes.size(), getAxisMask(joystick.axes), joystick.hats.size()/2, can_rumble, has_rgb_led,
-                has_accelerometer, has_gyroscope, isUSBDevice(joystickDevice));
+        SDLControllerManager.AndroidAddJoystickInfo info = new SDLControllerManager.AndroidAddJoystickInfo();
+        info.name = joystick.name;
+        info.desc = joystick.desc;
+
+        info.vendor_id = getVendorId(joystickDevice);
+        info.product_id = getProductId(joystickDevice);
+        info.button_mask = getButtonMask(joystickDevice);
+        info.naxes = joystick.axes.size();
+        info.axis_mask = getAxisMask(joystick.axes);
+        info.nhats = joystick.hats.size()/2;
+
+        info.can_rumble = can_rumble;
+        info.has_rgb_led = has_rgb_led;
+        info.has_accelerometer = has_accelerometer;
+        info.has_gyroscope = has_gyroscope;
+        info.is_usb = isUSBDevice(joystickDevice);
+
+        SDLControllerManager.nativeAddJoystick(joystick.device_id, info);
 
         // The device has settled, so let SDL know whether it has a battery
         sendPowerInfo(joystick.device_id);

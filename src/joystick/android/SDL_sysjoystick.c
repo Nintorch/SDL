@@ -460,8 +460,7 @@ void Android_OnJoyPowerInfo(int device_id, int state, int percent)
     SDL_UnlockJoysticks();
 }
 
-void Android_AddJoystick(int device_id, const char *name, const char *desc, int vendor_id, int product_id, int button_mask, int naxes, int axis_mask, int nhats,
-    bool can_rumble, bool has_rgb_led, bool has_accelerometer, bool has_gyroscope, bool is_usb)
+void Android_AddJoystick(int device_id, AndroidAddJoystickInfo *info)
 {
     SDL_joylist_item *item;
     Uint16 bus;
@@ -475,7 +474,7 @@ void Android_AddJoystick(int device_id, const char *name, const char *desc, int 
         return;
     }
 
-    if (!name) {
+    if (!info->name) {
         return;
     }
 
@@ -483,7 +482,7 @@ void Android_AddJoystick(int device_id, const char *name, const char *desc, int 
 
     if (!SDL_GetHintBoolean(SDL_HINT_TV_REMOTE_AS_JOYSTICK, true)) {
         // Ignore devices that aren't actually controllers (e.g. remotes), they'll be handled as keyboard input
-        if (naxes < 2 && nhats < 1) {
+        if (info->naxes < 2 && info->nhats < 1) {
             goto done;
         }
     }
@@ -495,31 +494,31 @@ void Android_AddJoystick(int device_id, const char *name, const char *desc, int 
     }
 
 #ifdef DEBUG_JOYSTICK
-    SDL_Log("Joystick: %s, descriptor %s, vendor = 0x%.4x, product = 0x%.4x, %d axes, %d hats", name, desc, vendor_id, product_id, naxes, nhats);
+    SDL_Log("Joystick: %s, descriptor %s, vendor = 0x%.4x, product = 0x%.4x, %d axes, %d hats", info->name, info->desc, info->vendor_id, info->product_id, info->naxes, info->nhats);
 #endif
 
-    if (nhats > 0 || (vendor_id == USB_VENDOR_NINTENDO && product_id == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_LEFT)) {
+    if (info->nhats > 0 || (info->vendor_id == USB_VENDOR_NINTENDO && info->product_id == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_LEFT)) {
         // Hat is translated into DPAD buttons
         // D-Pad on the left JoyCon is a special case, it's not recognized via keycodes or hats, only scancodes
-        button_mask |= ((1 << SDL_GAMEPAD_BUTTON_DPAD_UP) |
-                        (1 << SDL_GAMEPAD_BUTTON_DPAD_DOWN) |
-                        (1 << SDL_GAMEPAD_BUTTON_DPAD_LEFT) |
-                        (1 << SDL_GAMEPAD_BUTTON_DPAD_RIGHT));
-        nhats = 0;
+        info->button_mask |= ((1 << SDL_GAMEPAD_BUTTON_DPAD_UP) |
+                              (1 << SDL_GAMEPAD_BUTTON_DPAD_DOWN) |
+                              (1 << SDL_GAMEPAD_BUTTON_DPAD_LEFT) |
+                              (1 << SDL_GAMEPAD_BUTTON_DPAD_RIGHT));
+        info->nhats = 0;
     }
 
-    if (is_usb) {
+    if (info->is_usb) {
         bus = SDL_HARDWARE_BUS_USB;
     } else {
         bus = SDL_HARDWARE_BUS_BLUETOOTH;
     }
-    guid = SDL_CreateJoystickGUID(bus, vendor_id, product_id, 0, NULL, desc, 0, 0);
+    guid = SDL_CreateJoystickGUID(bus, info->vendor_id, info->product_id, 0, NULL, info->desc, 0, 0);
 
     // Update the GUID with capability bits
     {
         Uint16 *guid16 = (Uint16 *)guid.data;
-        guid16[6] = SDL_Swap16LE(button_mask);
-        guid16[7] = SDL_Swap16LE(axis_mask);
+        guid16[6] = SDL_Swap16LE(info->button_mask);
+        guid16[7] = SDL_Swap16LE(info->axis_mask);
     }
 
     item = (SDL_joylist_item *)SDL_malloc(sizeof(SDL_joylist_item));
@@ -528,32 +527,32 @@ void Android_AddJoystick(int device_id, const char *name, const char *desc, int 
     }
 
     SDL_zerop(item);
-    item->is_usb = is_usb;
+    item->is_usb = info->is_usb;
     item->guid = guid;
     item->device_id = device_id;
-    item->vendor_id = vendor_id;
-    item->product_id = product_id;
-    item->name = SDL_CreateJoystickName(vendor_id, product_id, NULL, name);
+    item->vendor_id = info->vendor_id;
+    item->product_id = info->product_id;
+    item->name = SDL_CreateJoystickName(info->vendor_id, info->product_id, NULL, info->name);
     if (!item->name) {
         SDL_free(item);
         goto done;
     }
 
-    if (button_mask == 0xFFFFFFFF) {
+    if (info->button_mask == 0xFFFFFFFF) {
         item->nbuttons = ANDROID_MAX_NBUTTONS;
     } else {
-        for (i = 0; i < sizeof(button_mask) * 8; ++i) {
-            if (button_mask & (1 << i)) {
+        for (i = 0; i < sizeof(info->button_mask) * 8; ++i) {
+            if (info->button_mask & (1 << i)) {
                 item->nbuttons = i + 1;
             }
         }
     }
-    item->naxes = naxes;
-    item->nhats = nhats;
-    item->can_rumble = can_rumble;
-    item->has_rgb_led = has_rgb_led;
-    item->has_accelerometer = has_accelerometer;
-    item->has_gyroscope = has_gyroscope;
+    item->naxes = info->naxes;
+    item->nhats = info->nhats;
+    item->can_rumble = info->can_rumble;
+    item->has_rgb_led = info->has_rgb_led;
+    item->has_accelerometer = info->has_accelerometer;
+    item->has_gyroscope = info->has_gyroscope;
 
     // This field is only used for JoyCons
     item->joycon_horizontal = !SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS, false); // FIXME: Should we have a separate hint for non-HIDAPI JoyCon handling?

@@ -257,6 +257,11 @@ bool Android_OnJoyButton(int device_id, int keycode, int scancode, bool down)
     }
     if (button >= 0) {
         SDL_LockJoysticks();
+        if (Android_JoyConOnJoyButton(device_id, button, down)) {
+            SDL_UnlockJoysticks();
+            return true;
+        }
+
         SDL_Joystick *joystick = GetJoystickByDeviceId(device_id);
         if (joystick) {
             SDL_SendJoystickButton(timestamp, joystick, button, down);
@@ -276,10 +281,14 @@ bool Android_OnJoyAxis(int device_id, int axis, float value)
     Uint64 timestamp = SDL_GetTicksNS();
 
     SDL_LockJoysticks();
-    SDL_Joystick *joystick = GetJoystickByDeviceId(device_id);
-    if (joystick) {
-        // Android gives joystick axis info normalized as [-1.0, 1.0] or [0.0, 1.0]
-        SDL_SendJoystickAxis(timestamp, joystick, axis, (Sint16)(32767. * value));
+    if (Android_JoyConOnJoyAxis(device_id, axis, value)) {
+        // Nothing to do
+    } else {
+        SDL_Joystick *joystick = GetJoystickByDeviceId(device_id);
+        if (joystick) {
+            // Android gives joystick axis info normalized as [-1.0, 1.0] or [0.0, 1.0]
+            SDL_SendJoystickAxis(timestamp, joystick, axis, (Sint16)(32767. * value));
+        }
     }
     SDL_UnlockJoysticks();
 
@@ -564,8 +573,8 @@ void Android_RemoveJoystick(int device_id)
 
 static bool ANDROID_JoystickInit(void)
 {
-    Android_JNI_DetectDevices();
     Android_JoyConInit();
+    Android_JNI_DetectDevices();
     return true;
 }
 

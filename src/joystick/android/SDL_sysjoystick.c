@@ -365,41 +365,45 @@ void Android_OnJoySensor(int device_id, int sensor_type, Uint64 sensor_timestamp
     }
 
     SDL_LockJoysticks();
-    SDL_Joystick *joystick = GetJoystickByDeviceId(device_id);
-    if (joystick) {
-        SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
-        float data[3];
+    if (Android_JoyConOnJoySensor(device_id, sensor, sensor_timestamp, x, y, z)) {
+        // Nothing to do
+    } else {
+        SDL_Joystick *joystick = GetJoystickByDeviceId(device_id);
+        if (joystick) {
+            SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
+            float data[3];
 
-        if (item->vendor_id == USB_VENDOR_NINTENDO) {
-            // The Nintendo driver uses a different axis order than SDL
-            data[0] = -y;
-            data[1] = z;
-            data[2] = -x;
+            if (item->vendor_id == USB_VENDOR_NINTENDO) {
+                // The Nintendo driver uses a different axis order than SDL
+                data[0] = -y;
+                data[1] = z;
+                data[2] = -x;
 
-            if (item->joycon_horizontal) {
-                // Swap the axes for mini-gamepad mode for JoyCons
-                if (item->product_id == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_LEFT) {
-                    data[0] = -x;
-                    data[2] = y;
-                } else if (item->product_id == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_RIGHT) {
-                    data[0] = x;
-                    data[2] = -y;
+                if (item->joycon_horizontal) {
+                    // Swap the axes for mini-gamepad mode for JoyCons
+                    if (item->product_id == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_LEFT) {
+                        data[0] = -x;
+                        data[2] = y;
+                    } else if (item->product_id == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_RIGHT) {
+                        data[0] = x;
+                        data[2] = -y;
+                    }
                 }
-            }
 
-            if (sensor == SDL_SENSOR_GYRO) {
-                // The values are experimentally 3x what they should be
-                data[0] /= 3;
-                data[1] /= 3;
-                data[2] /= 3;
+                if (sensor == SDL_SENSOR_GYRO) {
+                    // The values are experimentally 3x what they should be
+                    data[0] /= 3;
+                    data[1] /= 3;
+                    data[2] /= 3;
+                }
+            } else {
+                // The axes of sensor events and their signs are the same as SDL's, so no conversion required
+                data[0] = x;
+                data[1] = y;
+                data[2] = z;
             }
-        } else {
-            // The axes of sensor events and their signs are the same as SDL's, so no conversion required
-            data[0] = x;
-            data[1] = y;
-            data[2] = z;
+            SDL_SendJoystickSensor(timestamp, joystick, sensor, sensor_timestamp, data, 3);
         }
-        SDL_SendJoystickSensor(timestamp, joystick, sensor, sensor_timestamp, data, 3);
     }
     SDL_UnlockJoysticks();
 }
@@ -714,6 +718,10 @@ static bool ANDROID_JoystickOpen(SDL_Joystick *joystick, SDL_JoystickDevice *dev
 static bool ANDROID_JoystickRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
 {
 #ifndef SDL_HAPTIC_DISABLED
+    if (Android_JoyConRumble(joystick, low_frequency_rumble, high_frequency_rumble)) {
+        return true;
+    }
+
     SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
     if (!item) {
         return SDL_SetError("Rumble failed, device disconnected");
@@ -733,6 +741,10 @@ static bool ANDROID_JoystickRumble(SDL_Joystick *joystick, Uint16 low_frequency_
 
 static bool ANDROID_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, Uint8 blue)
 {
+    if (Android_JoyConSetLED(joystick, red, green, blue)) {
+        return true;
+    }
+
     SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
     if (!item) {
         return SDL_SetError("SetLED failed, device disconnected");
@@ -746,6 +758,10 @@ static bool ANDROID_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 gree
 
 static bool ANDROID_JoystickSetSensorsEnabled(SDL_Joystick *joystick, bool enabled)
 {
+    if (Android_JoyConSetSensorsEnabled(joystick, enabled)) {
+        return true;
+    }
+
     SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
     if (!item) {
         return SDL_SetError("SetSensorsEnabled failed, device disconnected");
@@ -760,6 +776,11 @@ static bool ANDROID_JoystickSetSensorsEnabled(SDL_Joystick *joystick, bool enabl
 static void ANDROID_JoystickUpdate(SDL_Joystick *joystick)
 {
     SDL_AssertJoysticksLocked();
+
+    if (Android_JoyConUpdate(joystick)) {
+        return;
+    }
+
     SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
     if (item) {
         if (item->battery_state != SDL_POWERSTATE_UNKNOWN &&
@@ -777,6 +798,10 @@ static void ANDROID_JoystickUpdate(SDL_Joystick *joystick)
 
 static void ANDROID_JoystickClose(SDL_Joystick *joystick)
 {
+    if (Android_JoyConClose(joystick)) {
+        return;
+    }
+    
     SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
     if (item) {
         item->joystick = NULL;
@@ -787,6 +812,8 @@ static void ANDROID_JoystickQuit(void)
 {
     SDL_joylist_item *item = NULL;
     SDL_joylist_item *next = NULL;
+
+    Android_JoyConQuit();
 
     for (item = SDL_joylist; item; item = next) {
         next = item->next;

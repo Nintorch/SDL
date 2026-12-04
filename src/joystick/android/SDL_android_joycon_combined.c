@@ -1,11 +1,13 @@
 #include "SDL_android_joycon_combined_c.h"
+#include "../../core/android/SDL_android.h"
 #include "../usb_ids.h"
 #include <stdio.h>
 
 /*
     TODO:
-    Close
-    Capabilities
+    Left/right sensors
+    Power
+    Linked list
 */
 
 #define JOY_CON_ITEM_COUNT 8
@@ -31,6 +33,11 @@ void Android_JoyConInit()
 {
     // printf("SDLJoy Android_JoyConInit\n");
     SDL_zeroa(joy_con_items);
+}
+
+void Android_JoyConQuit()
+{
+
 }
 
 void Android_JoyConAddJoystick(SDL_joylist_item* item)
@@ -134,21 +141,45 @@ bool Android_JoyConOpen(SDL_Joystick *joystick, SDL_JoystickDevice *device)
     joystick->nbuttons = SDL_GAMEPAD_NUM_SWITCH_BUTTONS;
     joystick->naxes = 4;
 
-    // if (item->can_rumble) {
-    //     SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
-    // }
+    if (item->left->can_rumble || item->right->can_rumble) {
+        SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
+    }
 
-    // if (item->has_rgb_led) {
-    //     SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, true);
-    // }
+    if (item->left->has_rgb_led || item->right->has_rgb_led) {
+        SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, true);
+    }
 
-    // if (item->has_accelerometer) {
-    //     SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_ACCEL, 0.0f);
-    // }
-    // if (item->has_gyroscope) {
-    //     SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_GYRO, 0.0f);
-    // }
+    if (item->left->has_accelerometer || item->right->has_accelerometer) {
+        SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_ACCEL, 0.0f);
+    }
+    if (item->left->has_gyroscope || item->left->has_gyroscope) {
+        SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_GYRO, 0.0f);
+    }
     return true;
+}
+
+bool Android_JoyConClose(SDL_Joystick *joystick)
+{
+    for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
+        JoyConItem *jcitem = joy_con_items + i;
+        if (jcitem->joystick == joystick) {
+            SDL_zerop(jcitem);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Android_JoyConUpdate(SDL_Joystick *joystick)
+{
+    for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
+        JoyConItem *jcitem = joy_con_items + i;
+        if (jcitem->joystick == joystick) {
+            // TODO
+            return true;
+        }
+    }
+    return false;
 }
 
 static int JoyConGetLeftButton(int button)
@@ -226,6 +257,112 @@ bool Android_JoyConOnJoyAxis(int device_id, int axis, float value)
                 SDL_SendJoystickAxis(timestamp, joystick, axis + 2, (Sint16)(32767. * value));
                 return true;
             }
+        }
+    }
+    return false;
+}
+
+bool Android_JoyConOnJoySensor(int device_id, SDL_SensorType sensor, Uint64 sensor_timestamp, float x, float y, float z)
+{
+    Uint64 timestamp = SDL_GetTicksNS();
+    float data[3];
+    
+    // The Nintendo driver uses a different axis order than SDL
+    data[0] = -y;
+    data[1] = z;
+    data[2] = -x;
+
+    if (sensor == SDL_SENSOR_GYRO) {
+        // The values are experimentally 3x what they should be
+        data[0] /= 3;
+        data[1] /= 3;
+        data[2] /= 3;
+    }
+
+    for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
+        JoyConItem *jcitem = joy_con_items + i;
+        if (jcitem->instance_id) {
+            SDL_Joystick *joystick = jcitem->joystick;
+            if (jcitem->left->device_id == device_id) {
+                SDL_SendJoystickSensor(timestamp, joystick, sensor, sensor_timestamp, data, 3);
+                return true;
+            } else if (jcitem->right->device_id == device_id) {
+                SDL_SendJoystickSensor(timestamp, joystick, sensor, sensor_timestamp, data, 3);
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+static bool Android_JoyConRumbleItem(SDL_joylist_item *item, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
+{
+    if (!item->can_rumble) {
+        return SDL_Unsupported();
+    }
+
+    float low_frequency_intensity = (float)low_frequency_rumble / SDL_MAX_UINT16;
+    float high_frequency_intensity = (float)high_frequency_rumble / SDL_MAX_UINT16;
+    Android_JNI_HapticRumble(item->device_id, low_frequency_intensity, high_frequency_intensity, 5000);
+    return true;
+}
+
+bool Android_JoyConRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
+{
+    for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
+        JoyConItem *jcitem = joy_con_items + i;
+        if (jcitem->joystick == joystick) {
+            if (Android_JoyConRumbleItem(jcitem->left, low_frequency_rumble, high_frequency_rumble) || Android_JoyConRumbleItem(jcitem->right, low_frequency_rumble, high_frequency_rumble)) {
+                return true;
+            }
+            return SDL_Unsupported();
+        }
+    }
+    return false;
+}
+
+static bool Android_JoyConSetLEDItem(SDL_joylist_item *item, Uint8 red, Uint8 green, Uint8 blue)
+{
+    if (!item->has_rgb_led) {
+        return SDL_Unsupported();
+    }
+    Android_JNI_JoystickSetLED(item->device_id, red, green, blue);
+    return true;
+}
+
+bool Android_JoyConSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, Uint8 blue)
+{
+    for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
+        JoyConItem *jcitem = joy_con_items + i;
+        if (jcitem->joystick == joystick) {
+            if (Android_JoyConSetLEDItem(jcitem->left, red, green, blue) || Android_JoyConSetLEDItem(jcitem->right, red, green, blue)) {
+                return true;
+            }
+            return SDL_Unsupported();
+        }
+    }
+    return false;
+}
+
+static bool Android_JoyConSetSensorsEnabledItem(SDL_joylist_item *item, bool enabled)
+{
+    if (!item->has_accelerometer && !item->has_gyroscope) {
+        return SDL_Unsupported();
+    }
+    Android_JNI_JoystickSetSensorsEnabled(item->device_id, enabled);
+    return true;
+}
+
+bool Android_JoyConSetSensorsEnabled(SDL_Joystick *joystick, bool enabled)
+{
+    for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
+        JoyConItem *jcitem = joy_con_items + i;
+        if (jcitem->joystick == joystick) {
+            if (Android_JoyConSetSensorsEnabledItem(jcitem->left, enabled) || Android_JoyConSetSensorsEnabledItem(jcitem->right, enabled)) {
+                return true;
+            }
+            return SDL_Unsupported();
         }
     }
     return false;

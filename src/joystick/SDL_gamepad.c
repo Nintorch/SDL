@@ -738,6 +738,9 @@ static GamepadMapping_t *SDL_CreateMappingForAndroidGamepad(SDL_GUID guid)
                     SDL_strlcat(mapping_string, "Nintendo Switch Joy-Con (R),a:b1,b:b2,guide:b5,leftshoulder:b9,leftstick:b8,leftx:a1~,lefty:a0,rightshoulder:b15,start:b6,x:b0,y:b3,paddle1:b10,paddle3:b16,", sizeof(mapping_string));
                 }
             }
+        } else if (product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_PAIR) {
+            // See "src/joystick/android/SDL_android_joycon_combined.c"
+            SDL_strlcat(mapping_string, "Nintendo Switch Joy-Con (L/R),a:b0,b:b1,back:b4,dpdown:b12,dpleft:b13,dpright:b14,dpup:b11,guide:b5,leftshoulder:b9,leftstick:b7,lefttrigger:b20,leftx:a0,lefty:a1,misc1:b15,paddle1:b16,paddle2:b17,paddle3:b18,paddle4:b19,rightshoulder:b10,rightstick:b8,righttrigger:b21,rightx:a2,righty:a3,start:b6,x:b2,y:b3,", sizeof(mapping_string));
         }
     } else {
         button_mask = SDL_Swap16LE(*(Uint16 *)(&guid.data[sizeof(guid.data) - 4]));

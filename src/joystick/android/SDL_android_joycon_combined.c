@@ -5,6 +5,7 @@
 
 /*
     TODO:
+    Handle remove joystick
     Power
     Linked list
 */
@@ -323,7 +324,7 @@ bool Android_JoyConRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, U
     for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
         JoyConItem *jcitem = joy_con_items + i;
         if (jcitem->joystick == joystick) {
-            if (Android_JoyConRumbleItem(jcitem->left, low_frequency_rumble, high_frequency_rumble) || Android_JoyConRumbleItem(jcitem->right, low_frequency_rumble, high_frequency_rumble)) {
+            if (Android_JoyConRumbleItem(jcitem->left, low_frequency_rumble, high_frequency_rumble) && Android_JoyConRumbleItem(jcitem->right, low_frequency_rumble, high_frequency_rumble)) {
                 return true;
             }
             return SDL_Unsupported();
@@ -346,7 +347,7 @@ bool Android_JoyConSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, Uint8 
     for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
         JoyConItem *jcitem = joy_con_items + i;
         if (jcitem->joystick == joystick) {
-            if (Android_JoyConSetLEDItem(jcitem->left, red, green, blue) || Android_JoyConSetLEDItem(jcitem->right, red, green, blue)) {
+            if (Android_JoyConSetLEDItem(jcitem->left, red, green, blue) && Android_JoyConSetLEDItem(jcitem->right, red, green, blue)) {
                 return true;
             }
             return SDL_Unsupported();
@@ -369,7 +370,7 @@ bool Android_JoyConSetSensorsEnabled(SDL_Joystick *joystick, bool enabled)
     for (int i = 0; i < JOY_CON_ITEM_COUNT; i++) {
         JoyConItem *jcitem = joy_con_items + i;
         if (jcitem->joystick == joystick) {
-            if (Android_JoyConSetSensorsEnabledItem(jcitem->left, enabled) || Android_JoyConSetSensorsEnabledItem(jcitem->right, enabled)) {
+            if (Android_JoyConSetSensorsEnabledItem(jcitem->left, enabled) && Android_JoyConSetSensorsEnabledItem(jcitem->right, enabled)) {
                 return true;
             }
             return SDL_Unsupported();

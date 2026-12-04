@@ -439,27 +439,6 @@ class SDLJoystickHandler {
             mJoysticks.add(joystick);
         }
 
-        boolean can_rumble = false;
-        boolean has_rgb_led = false;
-        boolean has_accelerometer = false;
-        boolean has_gyroscope = false;
-        if (Build.VERSION.SDK_INT >= 31 /* Android 12.0 (S) */) {
-            VibratorManager vibratorManager = joystickDevice.getVibratorManager();
-            int[] vibrators = vibratorManager.getVibratorIds();
-            if (vibrators.length > 0) {
-                can_rumble = true;
-            }
-            if (!joystick.lights.isEmpty()) {
-                has_rgb_led = true;
-            }
-            if (joystick.accelerometerSensor != null) {
-                has_accelerometer = true;
-            }
-            if (joystick.gyroscopeSensor != null) {
-                has_gyroscope = true;
-            }
-        }
-
         SDLControllerManager.AndroidAddJoystickInfo info = new SDLControllerManager.AndroidAddJoystickInfo();
         info.name = joystick.name;
         info.desc = joystick.desc;
@@ -471,10 +450,23 @@ class SDLJoystickHandler {
         info.axis_mask = getAxisMask(joystick.axes);
         info.nhats = joystick.hats.size()/2;
 
-        info.can_rumble = can_rumble;
-        info.has_rgb_led = has_rgb_led;
-        info.has_accelerometer = has_accelerometer;
-        info.has_gyroscope = has_gyroscope;
+        if (Build.VERSION.SDK_INT >= 31 /* Android 12.0 (S) */) {
+            VibratorManager vibratorManager = joystickDevice.getVibratorManager();
+            int[] vibrators = vibratorManager.getVibratorIds();
+            if (vibrators.length > 0) {
+                info.can_rumble = true;
+            }
+            if (!joystick.lights.isEmpty()) {
+                info.has_rgb_led = true;
+            }
+            if (joystick.accelerometerSensor != null) {
+                info.has_accelerometer = true;
+            }
+            if (joystick.gyroscopeSensor != null) {
+                info.has_gyroscope = true;
+            }
+        }
+
         info.is_usb = isUSBDevice(joystickDevice);
 
         SDLControllerManager.nativeAddJoystick(joystick.device_id, info);

@@ -25,6 +25,7 @@
 #include <stdio.h> // For the definition of NULL
 
 #include "SDL_sysjoystick_c.h"
+#include "SDL_android_joycon_combined_c.h"
 #include "../SDL_joystick_c.h"
 #include "../../events/SDL_keyboard_c.h"
 #include "../../core/android/SDL_android.h"
@@ -58,31 +59,6 @@
 
 // Poll the battery state once a minute to minimize calls out to Java
 #define ANDROID_JOYSTICK_POWER_RESEND_MS (60 * 1000)
-
-// A linked list of available joysticks
-typedef struct SDL_joylist_item
-{
-    SDL_JoystickID instance_id;
-    int device_id; // Android's device id
-    Uint16 vendor_id;
-    Uint16 product_id;
-    char *name;    // "SideWinder 3D Pro" or whatever
-    SDL_GUID guid;
-    SDL_Joystick *joystick;
-    int nbuttons, naxes, nhats;
-    int dpad_state;
-    bool can_rumble;
-    bool has_rgb_led;
-    bool has_accelerometer;
-    bool has_gyroscope;
-    bool joycon_horizontal;
-    bool is_usb;
-    SDL_PowerState battery_state;
-    Uint64 power_resend;
-    bool removed;
-
-    struct SDL_joylist_item *next;
-} SDL_joylist_item;
 
 typedef SDL_joylist_item joystick_hwdata;
 
@@ -542,6 +518,8 @@ void Android_AddJoystick(int device_id, AndroidAddJoystickInfo *info)
         SDL_joylist_tail = item;
     }
 
+    Android_JoyConAddJoystick(item);
+
     // Give higher priority drivers a chance to see new devices
     SDL_RequestJoystickDeviceUpdate(false);
 
@@ -587,6 +565,7 @@ void Android_RemoveJoystick(int device_id)
 static bool ANDROID_JoystickInit(void)
 {
     Android_JNI_DetectDevices();
+    Android_JoyConInit();
     return true;
 }
 
@@ -657,6 +636,9 @@ static SDL_JoystickDevice *ANDROID_JoystickQueryDevices(void)
     FreeRemovedJoylistItems();
 
     for (entry = SDL_joylist; entry; entry = entry->next) {
+        if (entry->joycon_combined) {
+            continue;
+        }
         SDL_JoystickDevice *device = ANDROID_CreateJoystickDevice(entry);
         if (device) {
             if (tail) {

@@ -28,6 +28,32 @@
 
 #include "../SDL_sysjoystick.h"
 
+// A linked list of available joysticks
+typedef struct SDL_joylist_item
+{
+    SDL_JoystickID instance_id;
+    int device_id; // Android's device id
+    Uint16 vendor_id;
+    Uint16 product_id;
+    char *name;    // "SideWinder 3D Pro" or whatever
+    SDL_GUID guid;
+    SDL_Joystick *joystick;
+    int nbuttons, naxes, nhats;
+    int dpad_state;
+    bool can_rumble;
+    bool has_rgb_led;
+    bool has_accelerometer;
+    bool has_gyroscope;
+    bool joycon_horizontal;
+    bool joycon_combined;
+    bool is_usb;
+    SDL_PowerState battery_state;
+    Uint64 power_resend;
+    bool removed;
+
+    struct SDL_joylist_item *next;
+} SDL_joylist_item;
+
 typedef struct AndroidAddJoystickInfo {
    const char *name;
    const char *desc;

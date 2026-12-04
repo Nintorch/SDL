@@ -577,7 +577,7 @@ static void FreeJoylistItem(SDL_joylist_item *item)
 
 static SDL_JoystickDevice *ANDROID_CreateJoystickDevice(SDL_joylist_item *data)
 {
-    SDL_JoystickDevice *device = SDL_CreateJoystickDevice(&SDL_ANDROID_JoystickDriver, 0);
+    SDL_JoystickDevice *device = SDL_CreateJoystickDevice(&SDL_ANDROID_JoystickDriver, sizeof(bool));
     if (!device) {
         return NULL;
     }
@@ -649,11 +649,23 @@ static SDL_JoystickDevice *ANDROID_JoystickQueryDevices(void)
             tail = device;
         }
     }
+    SDL_JoystickDevice *jcdevices = Android_JoyConQueryDevices();
+    if (jcdevices) {
+        if (tail) {
+            tail->next = jcdevices;
+        } else {
+            devices = jcdevices;
+        }
+    }
     return devices;
 }
 
 static bool ANDROID_JoystickOpen(SDL_Joystick *joystick, SDL_JoystickDevice *device)
 {
+    if (Android_JoyConOpen(joystick, device)) {
+        return true;
+    }
+    
     SDL_joylist_item *item = (SDL_joylist_item *)device->internal;
 
     if (item->removed) {

@@ -5,7 +5,6 @@
 
 /*
     TODO:
-    Left/right sensors
     Power
     Linked list
 */
@@ -149,11 +148,15 @@ bool Android_JoyConOpen(SDL_Joystick *joystick, SDL_JoystickDevice *device)
         SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, true);
     }
 
-    if (item->left->has_accelerometer || item->right->has_accelerometer) {
+    if (item->left->has_accelerometer && item->right->has_accelerometer) {
         SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_ACCEL, 0.0f);
+        SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_ACCEL_L, 0.0f);
+        SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_ACCEL_R, 0.0f);
     }
-    if (item->left->has_gyroscope || item->left->has_gyroscope) {
+    if (item->left->has_gyroscope && item->left->has_gyroscope) {
         SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_GYRO, 0.0f);
+        SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_GYRO_L, 0.0f);
+        SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_GYRO_R, 0.0f);
     }
     return true;
 }
@@ -228,13 +231,13 @@ bool Android_JoyConOnJoyButton(int device_id, int button, bool down)
             if (jcitem->left->device_id == device_id) {
                 int new_button = JoyConGetLeftButton(button);
                 if (new_button >= 0) {
-                    SDL_SendJoystickButton(timestamp, joystick, button, down);
+                    SDL_SendJoystickButton(timestamp, joystick, new_button, down);
                 }
                 return true;
             } else if (jcitem->right->device_id == device_id) {
                 int new_button = JoyConGetRightButton(button);
                 if (new_button >= 0) {
-                    SDL_SendJoystickButton(timestamp, joystick, button, down);
+                    SDL_SendJoystickButton(timestamp, joystick, new_button, down);
                 }
                 return true;
             }
@@ -266,6 +269,9 @@ bool Android_JoyConOnJoySensor(int device_id, SDL_SensorType sensor, Uint64 sens
 {
     Uint64 timestamp = SDL_GetTicksNS();
     float data[3];
+
+    SDL_SensorType sensor_l = SDL_SENSOR_ACCEL_L;
+    SDL_SensorType sensor_r = SDL_SENSOR_ACCEL_R;
     
     // The Nintendo driver uses a different axis order than SDL
     data[0] = -y;
@@ -273,6 +279,9 @@ bool Android_JoyConOnJoySensor(int device_id, SDL_SensorType sensor, Uint64 sens
     data[2] = -x;
 
     if (sensor == SDL_SENSOR_GYRO) {
+        sensor_l = SDL_SENSOR_GYRO_L;
+        sensor_r = SDL_SENSOR_GYRO_R;
+
         // The values are experimentally 3x what they should be
         data[0] /= 3;
         data[1] /= 3;
@@ -284,10 +293,11 @@ bool Android_JoyConOnJoySensor(int device_id, SDL_SensorType sensor, Uint64 sens
         if (jcitem->instance_id) {
             SDL_Joystick *joystick = jcitem->joystick;
             if (jcitem->left->device_id == device_id) {
-                SDL_SendJoystickSensor(timestamp, joystick, sensor, sensor_timestamp, data, 3);
+                SDL_SendJoystickSensor(timestamp, joystick, sensor_l, sensor_timestamp, data, 3);
                 return true;
             } else if (jcitem->right->device_id == device_id) {
                 SDL_SendJoystickSensor(timestamp, joystick, sensor, sensor_timestamp, data, 3);
+                SDL_SendJoystickSensor(timestamp, joystick, sensor_r, sensor_timestamp, data, 3);
                 return true;
             }
         }

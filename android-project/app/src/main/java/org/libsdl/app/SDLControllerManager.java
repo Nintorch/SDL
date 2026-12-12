@@ -611,6 +611,10 @@ class SDLJoystickHandler {
             return true;
         }
 
+        if (Build.VERSION.SDK_INT >= 35 /* Android 15.0 (VANILLA_ICE_CREAM) */) {
+            System.out.println("SDLTestGetDeviceBus bus=" + joystickDevice.getDeviceBus());
+        }
+
         int vendor_id = joystickDevice.getVendorId();
         int product_id = joystickDevice.getProductId();
         if (vendor_id == 0 && product_id == 0) {
